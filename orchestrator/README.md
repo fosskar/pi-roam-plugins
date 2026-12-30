@@ -1,3 +1,7 @@
 # Orchestrator
 
-A proof-of-concept project-first app beside Coding. Choose a project, start or reopen its Orchestrator session and ask it to delegate work. The activity panel shows its subagents. The session is an ordinary Pi session and inherits the project's defaults and permissions. The plugin does not automatically instruct the agent to delegate, change approvals, or create work on its own. Projects directly under Global are listed in this first version.
+Worker-only plugin that gives the main conversation of any Coding session named `Orchestrator` coordinator instructions (`<orchestrator>` prompt section).
+
+- Create or rename a session to `Orchestrator` in Coding to turn it into a coordinator that delegates coding, multi-file edits, and investigations to subagents.
+- Subagents and sessions with any other name are left untouched.
+- Subagent progress and side tabs are handled natively by Coding's subagents bar.

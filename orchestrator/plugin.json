@@ -3,5 +3,5 @@
 	"name": "fosskar.orchestrator",
 	"version": "0.1.0",
 	"title": "Orchestrator",
-	"description": "A project-first place to talk to an orchestrator and follow its agents."
+	"description": "Adds coordinator instructions to any Coding session named Orchestrator so it delegates work to subagents."
 }

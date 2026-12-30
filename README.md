@@ -11,7 +11,7 @@ A collection of plugins for [Pi Roam](https://pi.dev).
 | `live-rail/` | `fosskar.live-rail` | Live sidebar | The Coding sidebar by project: in each, the sessions that need you, are done or work now first, then the latest others. |
 | `netbird-share/` | `fosskar.netbird-share` | Share via NetBird | Public invite links to this Pi through your own NetBird proxy, beside the normal Share. |
 | `notifications/` | `fosskar.notifications` | Notifications | Desktop notifications from the browser when a session needs you, finishes or fails while you are not looking at Pi. |
-| `orchestrator/` | `fosskar.orchestrator` | Orchestrator | A project-first place to talk to an orchestrator and follow its agents. |
+| `orchestrator/` | `fosskar.orchestrator` | Orchestrator | Adds coordinator instructions to any Coding session named Orchestrator so it delegates work to subagents. |
 | `session-titles/` | `fosskar.session-titles` | Session titles | Names each new session with a short title its own model writes from the first message, in place of that message's first words. |
 | `voice/` | `fosskar.voice` | Voice | Hands-free live voice mode in sessions, dictation in every message box, and answers read aloud with your own speech servers. |
 
