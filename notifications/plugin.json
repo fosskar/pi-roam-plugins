@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "fosskar.notifications",
+	"version": "0.1.0",
+	"title": "Notifications",
+	"description": "Desktop notifications from the browser when a session needs you, finishes or fails while you are not looking at Pi."
+}

@@ -1,0 +1,167 @@
+.app {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	min-height: 0;
+	color: var(--semantic-color-text-primary);
+	background: var(--semantic-color-background-canvas);
+}
+
+.projects p,
+.empty p,
+.projectList span {
+	color: var(--semantic-color-text-secondary);
+}
+
+.app button {
+	cursor: pointer;
+	font: inherit;
+	color: inherit;
+}
+
+.empty button {
+	padding: 8px 12px;
+	border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+	border-radius: 6px;
+	background: transparent;
+}
+
+.projects {
+	padding: 20px 24px;
+	overflow: auto;
+	max-width: 900px;
+	width: 100%;
+	margin: 0 auto;
+	box-sizing: border-box;
+}
+
+.projectsHeader {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.projects h1 {
+	margin: 0;
+	font-size: 20px;
+}
+
+.newProject {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 40px;
+	padding: 8px 14px;
+	border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+	border-radius: 8px;
+	background: transparent;
+	font-size: 14px;
+	font-weight: 500;
+	text-align: center;
+}
+
+.newProject:hover {
+	background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.newProject:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+.projectList {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+	gap: 10px;
+	margin-top: 16px;
+}
+
+.projectList button {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 8px;
+	text-align: start;
+	padding: 16px;
+	border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+	border-radius: 10px;
+	background: transparent;
+	overflow-wrap: anywhere;
+}
+
+.project,
+.chatWrap {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+}
+
+.simpleBar {
+	flex: none;
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 2px 12px;
+	border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.back {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 40px;
+	padding: 4px 8px;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+}
+
+.pad {
+	padding: 16px 24px;
+}
+
+.empty {
+	margin: auto;
+	padding: 24px;
+	max-width: 580px;
+}
+
+.chat {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+	width: min(100%, 1000px);
+	margin: 0 auto;
+}
+
+.subagentBar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin: 8px 16px 0;
+	padding: 6px 12px;
+	border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+	border-radius: 8px;
+	font-size: 13px;
+	color: var(--semantic-color-text-secondary);
+}
+
+.subagentBar button {
+	padding: 4px 10px;
+	border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+	border-radius: 6px;
+	background: transparent;
+	color: var(--semantic-color-text-primary);
+}
+
+@media (max-width: 600px) {
+	.projects {
+		padding: 16px;
+	}
+}

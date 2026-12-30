@@ -1,0 +1,10 @@
+{
+	"root": true,
+	"extends": ["@earendil-works/pi-roam/biome.plugin.json"],
+	"linter": {
+		"rules": {
+			"style": { "noDescendingSpecificity": "off" },
+			"complexity": { "noImportantStyles": "off" }
+		}
+	}
+}

@@ -1,0 +1,440 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import * as T from 'three';
+import {ConvexGeometry} from 'three/addons/geometries/ConvexGeometry.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+const argv=process.argv.slice(2),out=argv[0]||'cache';fs.mkdirSync(out,{recursive:true});
+const kinds=['minipc','nas','pi','desktop','server','rack','router','allinone','laptop','tv','tablet','phone','usb','hosted','vm','unknown','uplink'];
+// Coordinates are map coordinates: +Y is the device front, +X its right side, +Z is up.
+// The material values are design tokens the app shares; a material's id is its position in that table.
+const tokens=JSON.parse(fs.readFileSync(new URL('../frontend/src/lib/computer-pictures/tokens.json',import.meta.url),'utf8'));
+const materials=Object.entries(tokens.materials).map(([name,v])=>({name,...v}));
+const M=Object.fromEntries(materials.map(({name},id)=>[name,id]));
+let parts=[],group,device,root;const tmp=new T.Vector3(),rot=new T.Quaternion(),yup=new T.Vector3(0,1,0);
+function put(geo,material,x,y,z,parent=group){const o=new T.Mesh(geo);o.userData.mat=material;o.position.set(x,y,z);parent.add(o);return o;}
+const geoCache=new Map();
+function cached(k,fn){if(!geoCache.has(k))geoCache.set(k,fn());return geoCache.get(k);}
+function block(x,y,z,w,d,h,m,r=.012,parent=group){r=Math.min(r,w*.48,d*.48,h*.48);const key=[w,d,h,r].join('/');const o=put(cached(key,()=>r>.003?new RoundedBoxGeometry(w,d,h,2,r):new T.BoxGeometry(w,d,h)),m,x,y,z,parent);o.userData.box={w,d,h,r};return o;}
+// The faces of a box that take stickers: `top`, `left` (its front, +Y, which the map draws on the left) and `right`
+// (+X). The box is a block, or a group carrying `box` for a body that is no block, such as the Pi's board.
+function faces(o,ids){o.userData.faces=ids;return o;}
+function faceBox(x,y,z,w,d,h,r,ids,parent=group){const g=sub(x,y,z,parent);g.userData.box={w,d,h,r};return faces(g,ids);}
+function rod(a,b,r,m,segments=16,parent=group,rt=r){const va=new T.Vector3(...a),vb=new T.Vector3(...b),v=vb.clone().sub(va);const length=v.length();if(length<.00001)return;
+ const key=['rod',r,rt,segments].join('/');const o=put(cached(key,()=>new T.CylinderGeometry(rt,r,1,segments)),m,(va.x+vb.x)/2,(va.y+vb.y)/2,(va.z+vb.z)/2,parent);o.scale.y=length;o.quaternion.setFromUnitVectors(yup,v.normalize());return o;}
+function point(x,y,z,r,m,parent=group){return put(cached('ball'+r,()=>new T.SphereGeometry(r,12,8)),m,x,y,z,parent);}
+function sub(x=0,y=0,z=0,parent=group){const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g;}
+// The point a device's signal leaves from, an antenna tip or a dish's feed; the app starts its signal arcs there.
+function tip(x,y,z,parent=group){sub(x,y,z,parent).userData.tip=true;}
+function foot(x,y,w,d,h=.055){block(x,y,h/2,w,d,h,M.rubber,.022);}
+function lamp(x,y,z,r=.022,parent=group){rod([x,y,z],[x,y+.013,z],r*1.35,M.deep,20,parent);rod([x,y+.014,z],[x,y+.023,z],r,M.led,20,parent);}
+function screw(x,y,z,r=.024,parent=group){rod([x,y,z-.006],[x,y,z+.004],r,M.tin,20,parent);block(x,y,z+.005,r*1.36,.009,.003,M.deep,0,parent);}
+function slot(x,y,z,w,h,usbC=false,parent=group){
+ const r=usbC?h*.46:.014,t=Math.min(.025,h*.14);block(x,y,z,w+.035,.027,h+.026,M.iron,r,parent);
+ block(x,y+.014,z,w,.017,h,M.edge,r,parent);block(x,y+.026,z,w-2*t,.013,h-2*t,M.deep,Math.max(0,r-t),parent);
+ block(x,y+.034,z-.10*h,w*(usbC?.62:.76),.008,Math.max(.009,h*.12),usbC?M.iron:M.tin,.004,parent);
+}
+function rowVent(x,y,z,w,h,n,horiz=true,parent=group){
+ for(let i=0;i<n;i++){let f=(i+.5)/n-.5;block(x+(horiz?0:f*w),y,z+(horiz?f*h:0),horiz?w:w/n*.45,.014,horiz?h/n*.44:h,M.deep,.003,parent);}
+}
+function screen(x,y,z,w,h,tilt=0,frame=M.iron,chin=.04,parent=group,th=.095){
+ const g=sub(x,y,z,parent);g.rotation.x=tilt;
+ g.userData.frame=block(0,0,h/2,w,th,h,frame,.025,g);const ph=h-.075-chin,pz=chin+.035+ph/2;
+ block(0,th/2+.006,pz,w-.065,.019,ph,M.glass,.014,g);
+ const panel=block(0,th/2+.017,pz,w-.110,.006,ph-.046,M.display,.003,g);
+ panel.userData.screen=true;point(0,th/2+.011,h-.026,.009,M.deep,g);return g;
+}
+function rackDevice(x,y,z,w,d,h,parent=group,finish=M.iron){
+ const body=block(x,y,z,w,d,h,finish,.035,parent);const front=y+d/2;
+ block(x,front+.009,z,w-.085,.02,h-.055,M.dark,.012,parent);
+ for(const side of [-1,1]){block(x+side*(w/2-.078),front+.034,z,.078,.052,h-.04,M.tin,.009,parent);
+ for(const dz of [-1,1]){rod([x+side*(w/2-.077),front+.059,z+dz*h*.25],[x+side*(w/2-.077),front+.068,z+dz*h*.25],.015,M.deep,12,parent);}}
+ for(let i=0;i<8;i++)block(x-w*.29+i*.043,front+.035,z,.014,.017,h*.4,M.deep,.004,parent);
+ for(let i=0;i<3;i++)slot(x+w*.16+i*.147,front+.029,z,.108,h*.33,false,parent);
+ lamp(x-w*.38,front+.04,z,.019,parent);return body;
+}
+function plate(){
+ block(0,0,-.115,3.4,3.4,.230,M.plate,.018,root);
+ block(0,0,-.233,3.346,3.346,.020,M.base,.006,root);
+}
+function mini(){
+ block(0,0,.053,1.91,1.79,.106,M.rubber,.045);faces(block(0,0,.327,2.13,1.99,.51,M.al,.115),['left','right']);
+ block(0,0,.569,2.108,1.970,.042,M.dark,.020);faces(block(0,0,.604,2.118,1.982,.075,M.al,.036),['top']);
+ const y=1.00;block(-.23,y,.315,1.19,.038,.252,M.iron,.047);
+ slot(-.53,y+.022,.316,.33,.13);slot(.035,y+.022,.315,.24,.085,true);lamp(.68,y+.009,.302,.027);
+ for(let i=0;i<5;i++)block(1.065,-.69+i*.085,.222,.011,.030,.091,M.iron,.004);
+}
+function nas(){
+ for(const x of [-.61,.61])for(const y of [-.72,.72])foot(x,y,.23,.26);
+ const h=1.95,y=.885;
+ faces(block(0,0,h/2+.06,1.59,1.77,h,M.ivory,.085),['top','left','right']);
+ block(0,y+.004,.966,1.29,.034,1.59,M.deep,.043);
+ for(const x of [-.312,.312]){
+  block(x,y+.018,.962,.569,.078,1.52,M.caddy,.034);
+  block(x,y+.068,.401,.382,.029,.358,M.deep,.029);
+  block(x,y+.096,.419,.303,.105,.271,M.al,.039);
+  block(x,y+.150,.518,.239,.010,.016,M.edge,.003);
+ }
+ lamp(-.562,y+.014,1.897,.027);
+ 
+}
+function pi(){
+ const w=2.58,d=1.75,h=.082,z=.13,shape=new T.Shape(),r=.11;
+ shape.moveTo(-w/2+r,-d/2);shape.lineTo(w/2-r,-d/2);shape.quadraticCurveTo(w/2,-d/2,w/2,-d/2+r);shape.lineTo(w/2,d/2-r);shape.quadraticCurveTo(w/2,d/2,w/2-r,d/2);shape.lineTo(-w/2+r,d/2);shape.quadraticCurveTo(-w/2,d/2,-w/2,d/2-r);shape.lineTo(-w/2,-d/2+r);shape.quadraticCurveTo(-w/2,-d/2,-w/2+r,-d/2);
+ for(const x of [-1.12,1.12])for(const y of [-.71,.71]){const hole=new T.Path();hole.absarc(x,y,.067,0,Math.PI*2,true);shape.holes.push(hole);}
+ put(new T.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false,curveSegments:12}),M.olive,0,0,z);faceBox(0,0,z+h/2,w,d,h,r,['top']);
+ const top=z+h;
+ for(const x of [-1.12,1.12])for(const y of [-.71,.71]){
+ const ring=new T.TorusGeometry(.090,.017,7,24);put(ring,M.gold,x,y,top+.001);rod([x,y,.015],[x,y,.122],.12,M.rubber,16);}
+ block(-.19,.01,top+.087,.67,.61,.165,M.chip,.025);block(-.19,.01,top+.173,.51,.47,.012,M.dark,.005);
+ block(-.19,-.68,top+.067,1.51,.19,.133,M.deep,.012);
+ for(let i=0;i<16;i++)for(const yy of [-.727,-.625])rod([-.88+i*.092,yy,top+.11],[-.88+i*.092,yy,top+.36],.016,M.gold,7);
+ for(const x of [.07,.57,1.04]){
+ const y=.70,ww=x===1.04?.40:.386,hh=x===1.04?.35:.32;block(x,y,top+hh/2,ww,.45,hh,M.tin,.018);
+ slot(x,.925,top+hh*.52,ww*.81,hh*.64);
+ for(const dx of [-.065,.065])block(x+dx,y+.035,top+hh+.003,.034,.077,.007,M.deep,.003);
+ }
+ block(-.88,.75,top+.070,.323,.268,.14,M.tin,.024);slot(-.88,.887,top+.073,.25,.082,true);
+ for(const [x,y,ww,dd] of [[-.83,-.28,.21,.17],[.57,-.14,.22,.21],[.28,.18,.13,.11],[.87,-.39,.18,.12]])block(x,y,top+.038,ww,dd,.074,M.chip,.009);
+ for(let i=0;i<7;i++){const x=-.93+i*.105;block(x,.24,top+.023,.055,.098,.043,i%2?M.tin:M.gold,.004);}
+ for(let i=0;i<4;i++){const x=-.90+i*.083;rod([x,-.06,top+.003],[x+.25,.12,top+.003],.008,M.trace,5);}
+ block(-1.03,.48,top+.028,.08,.08,.052,M.led,.008);
+}
+function desktop(){
+ block(0,0,.055,.90,1.49,.11,M.rubber,.042);faces(block(0,0,1.16,1.03,1.73,2.23,M.al,.092),['top','left','right']);
+ const y=.868;block(0,y,1.17,.85,.063,2.00,M.deep,.045);
+ rod([0,y+.034,1.28],[0,y+.055,1.28],.369,M.iron,48);
+ for(let i=0;i<17;i++)block(-.39+i*.049,y+.073,1.2,.018,.032,1.82,M.mesh,.008);
+ rod([0,y+.08,.45],[0,y+.102,.45],.101,M.edge,32);lamp(0,y+.108,.45,.048);
+}
+function server(){
+ block(0,0,.064,1.47,1.71,.128,M.rubber,.04);faces(block(0,0,1.01,1.67,1.89,1.85,M.al,.074),['top','left','right']);
+ const y=.949;block(0,y+.004,1.01,1.50,.036,1.64,M.deep,.036);
+ for(let i=0;i<4;i++){let z=.408+i*.401;block(0,y+.034,z,1.408,.08,.350,M.iron,.027);block(.47,y+.086,z,.266,.084,.103,M.al,.014);lamp(-.57,y+.076,z,.023);}
+}
+function rack(){
+ const w=2.47,d=1.65,h=1.34;
+ // Keep the rack's structure as quiet as the aluminium device enclosures.
+ for(const x of [-w/2,w/2])for(const y of [-d/2,d/2]){
+  foot(x,y,.14,.15,.065);
+  block(x,y,h/2+.105,.068,.068,h,M.al,.010);
+ }
+ for(const z of [.17,h+.10]){
+  for(const y of [-d/2,d/2])block(0,y,z,w+.068,.070,.070,M.al,.010);
+  for(const x of [-w/2,w/2])block(x,0,z,.070,d,.070,M.al,.010);
+ }
+ for(let i=0;i<3;i++){const body=rackDevice(0,-.014,.42+i*.352,2.38,1.56,.307,group,M.al);if(i===2)faces(body,['top','left','right']);}
+}
+function router(){
+ block(0,0,.083,1.87,1.17,.16,M.rubber,.055);faces(block(0,0,.36,2.38,1.50,.49,M.ivory,.115),['top','left','right']);
+ for(let i=0;i<5;i++)lamp(-.54+i*.22,.752,.35,.024);
+ for(const x of [-.76,.76]){rod([x,-.49,.596],[x,-.49,.72],.085,M.iron,20);rod([x,-.49,.68],[x,-.49,1.50],.042,M.dark,20,group,.033);point(x,-.49,1.50,.034,M.dark);tip(x,-.49,1.50);}
+ for(let i=0;i<12;i++)block(1.187,-.56+i*.09,.32,.017,.041,.14,M.deep,.004);
+}
+function allinone(){block(0,0,.065,1.13,.77,.13,M.al,.055);block(0,-.035,.42,.25,.18,.71,M.al,.035);const g=screen(0,-.11,.60,2.51,1.46,.045,M.al,.157);faces(g.userData.frame,['left']);
+ for(let i=0;i<38;i++)for(const sign of [-1,1]){const cx=sign*(.88+(i%13)*.022);rod([cx,.050,.066+Math.floor(i/13)*.021],[cx,.056,.066+Math.floor(i/13)*.021],.0065,M.deep,6,g);} }
+function laptop(){faces(block(0,0,.089,2.54,1.63,.163,M.al,.055),['top','left','right']);block(0,-.24,.177,2.23,.78,.018,M.deep,.009);
+ for(let r=0;r<5;r++)for(let c=0;c<13;c++){if(r===4&&c>2&&c<9)continue;const ww=r===4&&c===2?1.09:.146;const x=r===4&&c===2?-.31:-1.013+c*.169;block(x,-.52+r*.139,.207,ww,.116,.058,M.dark,.012);}
+ block(0,.492,.174,.82,.427,.02,M.iron,.009);block(0,.492,.187,.79,.396,.008,M.al,.003);
+ rod([-1.07,-.717,.201],[1.07,-.717,.201],.065,M.iron,20);screen(0,-.73,.218,2.50,1.45,.17,M.al,.024,group,.071);}
+function tv(){ for(const x of [-1.08,1.08]){rod([x,.005,.31],[x+Math.sign(x)*.10,.36,.033],.042,M.iron,12);rod([x,.005,.31],[x-Math.sign(x)*.05,-.27,.033],.035,M.iron,12);}
+ faces(screen(0,0,.24,2.94,1.62,0,M.iron,.016,group,.069).userData.frame,['left']);}
+function tablet(){faces(block(0,0,.056,1.99,1.06,.106,M.suede,.046),['top','right']);const g=screen(0,.408,.126,2.01,1.38,.50,M.al,.021,group,.080);faces(g.userData.frame,['left']);
+ const tri=new T.Shape();tri.moveTo(-.53,.10);tri.lineTo(-.14,.85);tri.lineTo(.35,.10);tri.closePath();const shape=new T.ExtrudeGeometry(tri,{depth:1.55,bevelEnabled:false});const geom=shape.clone();const attr=geom.getAttribute('position'),normal=geom.getAttribute('normal');
+ for(let i=0;i<attr.count;i++){let a=attr.getX(i),b=attr.getY(i),c=attr.getZ(i);attr.setXYZ(i,c-.775,a,b);a=normal.getX(i);b=normal.getY(i);c=normal.getZ(i);normal.setXYZ(i,c,a,b);}put(geom,M.suede,0,0,0);}
+function phone(){faces(block(0,0,.085,1.01,.70,.17,M.dark,.065),['top','left','right']);block(0,-.05,.168,.82,.21,.114,M.deep,.045);
+ const g=screen(0,0,.176,.84,1.80,.055,M.al,.02,group,.101);block(0,.065,1.687,.183,.017,.04,M.deep,.012,g);lamp(.34,.355,.085,.014);}
+function usb(){block(0,-.24,.153,.87,1.56,.292,M.al,.11);block(0,.773,.132,.655,.620,.222,M.tin,.024);
+ slot(0,1.080,.137,.552,.147);for(const x of [-.167,.167])block(x,.77,.247,.118,.123,.012,M.deep,.004);block(0,-.78,.304,.325,.174,.016,M.dark,.008);lamp(-.32,.525,.17,.015);}
+function hosted(){for(let i=0;i<2;i++){const body=rackDevice(0,0,.62+i*.37,2.08,1.55,.307,group,M.iron);if(i===1)faces(body,['top','left','right']);}}
+function vm(){faces(block(0,0,.69,1.06,.90,.44,M.al,.075),['top','left','right']);slot(-.18,.46,.70,.28,.105);lamp(.34,.46,.68,.018);
+ const b=.95,z0=.09,z1=1.66;
+ const dash=(a,b)=>{for(let i=0;i<9;i++){const lerp=t=>a.map((v,j)=>v+(b[j]-v)*t);rod(lerp(i/9),lerp((i+.61)/9),.012,M.ghost,6);}};
+ for(const x of [-b,b])for(const y of [-b,b])dash([x,y,z0],[x,y,z1]);
+ for(const z of [z0,z1]){for(const x of [-b,b])dash([x,-b,z],[x,b,z]);for(const y of [-b,b])dash([-b,y,z],[b,y,z]);}}
+function unknown(){block(0,0,.79,1.55,1.55,1.57,M.paper,.035);block(0,0,1.584,.017,1.49,.012,M.print,0);
+ const y=.782;const line=[[-.20,1.02],[-.15,1.17],[.03,1.23],[.19,1.16],[.23,1.01],[.16,.90],[.055,.84],[.045,.72]];
+ for(let i=1;i<line.length;i++)rod([line[i-1][0],y,line[i-1][1]],[line[i][0],y,line[i][1]],.031,M.print,12);point(.045,y,.588,.040,M.print);}
+function uplink() {
+  const centre = 1.25;
+  const frame = sub(0, 0, centre);
+  // A small backwards rake opens a gap between the antenna and the body at map size.
+  frame.rotation.x = -0.13;
+  const ringProfile = [
+    [.838, -.061], [.848, -.074], [.926, -.074], [.938, -.058],
+    [.938, .058], [.926, .074], [.848, .074], [.838, .061], [.838, -.061],
+  ].map(([r,y]) => new T.Vector2(r, y));
+  const hoop = sub(0,0,0,frame);
+  hoop.rotation.z = Math.PI * .48;
+  hoop.rotation.x = .18;
+  put(new T.LatheGeometry(ringProfile, 112), M.ivory, 0, 0, 0, hoop);
+  // A rear fork carries the annulus. The front stays open around the receiver.
+  rod([-.02,-.40,0],[-.045,-.84,-.14],.046,M.al,28,frame);
+  const barrel = (start, end, radius, material, endRadius = radius) =>
+    rod([0,start,0], [0,end,0], radius, material, 72, frame, endRadius);
+  barrel(-.43, -.405, .304, M.al, .327);
+  barrel(-.405, .27, .327, M.gold);
+  barrel(.27, .295, .327, M.gold, .319);
+  barrel(.295, .413, .319, M.iron);
+  barrel(.413, .429, .319, M.deep, .302);
+  barrel(.429, .435, .284, M.ivory, .278);
+  // A status pin in the top of the case, readable from the map's camera.
+  rod([.105,.075,.298], [.115,.075,.328], .030, M.deep, 24, frame);
+  rod([.115,.075,.329], [.116,.075,.333], .021, M.led, 24, frame);
+  for (const sign of [-1, 1]) {
+    const axle = (a,b,r,m) => rod([sign*a,0,0],[sign*b,0,0],r,m,36,frame);
+    axle(.285,.391,.111,M.gold);
+    axle(.391,.990,.063,M.al);
+    axle(.949,1.005,.086,M.iron);
+    axle(.925,1.065,.070,M.iron);
+    const wing = sub(sign*1.55,0,centre);
+    block(0,0,0,1.01,.67,.042,M.al,.009,wing);
+    block(0,0,.022,.976,.636,.011,M.iron,.004,wing);
+    // Straight panel joints with a thin edge, as on the original Uplink illustration.
+    for (let column=0;column<3;column++) {
+      for (let row=0;row<2;row++) {
+        block((column-1)*.321,(row-.5)*.311,.031,.311,.301,.009,M.glass,.003,wing);
+      }
+    }
+  }
+  tip(0,0,.938,hoop);
+}
+
+// A server's management controller: a card with its own processor, memory and network socket.
+function bmc(){
+ const z=.16,h=.08,top=z+h;
+ for(const x of [-1.02,1.02])for(const y of [-.62,.62]){rod([x,y,.0],[x,y,z],.10,M.rubber,16);screw(x,y,top+.004,.055);}
+ block(0,0,z+h/2,2.36,1.56,h,M.olive,.035);
+ block(-.28,-.08,top+.05,.86,.86,.10,M.chip,.02);
+ block(-.28,-.08,top+.13,.80,.80,.07,M.al,.02);
+ for(let i=0;i<8;i++)block(-.28,-.42+i*.097,top+.27,.80,.036,.25,M.al,.008);
+ for(const x of [.42,.70])block(x,-.36,top+.045,.19,.42,.09,M.chip,.012);
+ block(.72,.48,top+.21,.56,.62,.42,M.tin,.02);slot(.72,.80,top+.21,.42,.28);
+ lamp(.24,.70,top+.09,.034);block(.24,.68,top+.03,.14,.10,.06,M.deep,.01);
+ for(let i=0;i<14;i++)block(-1.0+i*.085,.735,top+.004,.05,.10,.008,M.gold,.002);
+ for(let i=0;i<5;i++){rod([.20,-.55+i*.07,top+.003],[.33,-.55+i*.07,top+.003],.008,M.trace,5);}
+ for(let i=0;i<5;i++)block(-.95,-.50+i*.16,top+.025,.075,.055,.05,i%2?M.tin:M.gold,.004);
+}
+// A printer: the scanner's lid on top, a panel in front, a sheet on its tray.
+function printer(){
+ for(const x of [-.92,.92])for(const y of [-.62,.62])foot(x,y,.24,.22);
+ block(0,-.06,.56,2.42,1.62,1.02,M.ivory,.10);
+ block(0,-.06,1.13,2.42,1.62,.12,M.dark,.04);block(0,-.08,1.24,2.36,1.54,.13,M.ivory,.055);
+ const y=.75;block(0,y-.01,.42,1.70,.05,.36,M.deep,.03);
+ block(0,y+.20,.30,1.50,.66,.045,M.iron,.018);
+ const sheet=block(0,y+.20,.345,1.14,.78,.014,M.ivory,.004);sheet.rotation.x=.05;
+ for(let i=0;i<4;i++){const l=block(-.12+(i===3?-.16:0),y+.36-i*.10,.362-i*.002,.72-(i===3?.32:0),.020,.004,M.print,0);l.rotation.x=.05;}
+ block(-.62,y+.012,.86,.86,.05,.24,M.iron,.03);
+ const panel=block(-.74,y+.040,.86,.46,.006,.15,M.display,.01);panel.userData.screen=true;
+ lamp(-.32,y+.032,.86,.024);
+}
+
+// The solid between points, its faces flat.
+function hull(points,m,parent=group){return put(new ConvexGeometry(points.map(p=>new T.Vector3(...p))),m,0,0,0,parent);}
+// A plate with round corners seen from above, its rims rounded by `bevel`.
+function pad(w,d,h,r,bevel,m,z,parent=group){
+ const a=w/2-bevel,b=d/2-bevel,q=r-bevel,sh=new T.Shape();
+ sh.moveTo(-a+q,-b);sh.lineTo(a-q,-b);sh.absarc(a-q,-b+q,q,-Math.PI/2,0);sh.lineTo(a,b-q);sh.absarc(a-q,b-q,q,0,Math.PI/2);
+ sh.lineTo(-a+q,b);sh.absarc(-a+q,b-q,q,Math.PI/2,Math.PI);sh.lineTo(-a,-b+q);sh.absarc(-a+q,-b+q,q,Math.PI,Math.PI*1.5);
+ return put(new T.ExtrudeGeometry(sh,{depth:h-2*bevel,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelSegments:6,curveSegments:20}),m,0,0,z+bevel,parent);
+}
+const usbA=(x,y,z,parent=group)=>{slot(x,y,z,.20,.085,false,parent);block(x,y+.036,z-.008,.13,.008,.026,M.blue,.003,parent);};
+
+// GL.iNet Flint 2 (GL-MT6000): a low black wedge with cut faces, slats on its back and four flat antennas.
+function flint2(){
+ for(const x of [-.95,.95])for(const y of [-.5,.5])foot(x,y,.2,.16,.07);
+ hull([[-1.20,-.70,.06],[1.20,-.70,.06],[-1.20,.62,.06],[1.20,.62,.06],[-1.36,-.80,.27],[1.36,-.80,.27],[-1.36,.80,.25],[1.36,.80,.25],
+  [-1.34,-.78,.36],[1.34,-.78,.36],[-1.34,.79,.31],[1.34,.79,.31],[-.74,-.76,.66],[.74,-.76,.66],[-.60,.02,.62],[.60,.02,.62],[-1.12,-.76,.55],[1.12,-.76,.55]],M.black);
+ // The raised middle and its slats, on the slope from the back's ridge to the front.
+ const ramp=sub(0,-.36,.652);ramp.rotation.x=-.052;
+ for(let i=0;i<13;i++)block(0,-.32+i*.052,.004,1.02-.012*i,.022,.014,M.deep,.004,ramp);
+ const down=sub(0,.42,.468);down.rotation.x=-.385;
+ for(const x of [-.50,.50])block(x,-.02,.004,.030,.74,.012,M.deep,.004,down);
+ for(let i=0;i<4;i++)block(0,-.36+i*.052,.004,.86,.020,.014,M.deep,.004,down);
+ block(0,.10,.006,.30,.13,.012,M.dark,.012,down);block(0,.10,.013,.20,.030,.004,M.tin,.002,down);
+ for(let i=0;i<22;i++)block(-1.02+i*.097,.745,.17,.040,.10,.11,M.deep,.006);
+ const side=sub(1.30,0,0);side.rotation.z=-Math.PI/2;slot(.28,-.012,.21,.22,.10,false,side);
+ for(let i=0;i<7;i++)block(-.02-i*.085,.012,.20,.034,.09,.12,M.deep,.005,side);
+ lamp(0,.785,.285,.018);
+ for(const [x,y] of [[-1.26,-.52],[-.52,-.84],[.52,-.84],[1.26,-.52]]){
+  block(x,y,.44,.17,.15,.20,M.black,.03);
+  const g=sub(x,y,.50);g.rotation.y=x*.035;hull([[-.085,-.045,0],[.085,-.045,0],[-.085,.045,0],[.085,.045,0],[-.066,-.026,1.52],[.066,-.026,1.52],[-.066,.026,1.52],[.066,.026,1.52]],M.black,g);
+  tip(0,0,1.52,g);
+ }
+}
+// Zyxel NWA50AX Pro: a white square with round corners, a ring of small holes and its lit corner.
+function nwa50(){
+ pad(2.05,2.05,.10,.55,.04,M.iron,.0);pad(2.44,2.44,.34,.66,.13,M.ivory,.09);
+ const top=.43;
+ for(const [r,n] of [[.80,44],[.90,50],[1.0,56]])for(let i=0;i<n;i++){const a=i/n*Math.PI*2;const x=Math.cos(a)*r,y=Math.sin(a)*r;if(x+y>1.05*r*1.18)continue;rod([x,y,top-.004],[x,y,top+.003],.010,M.tin,8);}
+ const mark=sub(0,-.12,top+.002);for(let i=0;i<5;i++)block(-.22+i*.11,0,0,.070,.085,.004,M.tin,.002,mark);
+ const lit=sub(.78,.78,top-.002);lit.rotation.z=Math.PI/4;block(0,0,.004,.06,.21,.016,M.led,.006,lit);
+}
+// Home Assistant Green: a green board under a clear lid, on a black heat sink.
+function hagreen(){
+ block(0,0,.13,2.26,2.26,.11,M.deep,.03);
+ for(let i=0;i<24;i++){const at=-1.05+i*.0913;block(at,0,.055,.040,2.16,.11,M.deep,.004);block(0,at,.055,2.16,.040,.11,M.deep,.004);}
+ block(0,0,.215,2.30,2.30,.07,M.frostedge,.03);
+ block(0,0,.32,2.20,2.20,.18,M.olive,.05);block(0,0,.545,2.26,2.26,.30,M.frost,.075);
+ const top=.697;
+ for(const s of [-1,1]){block(s*1.085,0,top-.006,.035,2.08,.012,M.frostedge,.005);block(0,s*1.085,top-.006,2.08,.035,.012,M.frostedge,.005);}
+ for(let i=0;i<15;i++)for(let j=0;j<15;j++){const x=-.62+i*.0886,y=-.62+j*.0886;if(Math.hypot(x,y)>.80)continue;rod([x,y,top-.003],[x,y,top+.002],.015,M.olive,8);}
+ for(const [x,y] of [[-.34,-.12],[.30,-.34],[.10,.36]]){rod([x,y,top-.004],[x,y,top+.006],.062,M.tin,24);rod([x,y,top+.006],[x,y,top+.009],.028,M.deep,12);}
+ for(const x of [-1.06,1.06])for(const y of [-1.06,1.06])rod([x,y,.24],[x,y,.50],.045,M.gold,16);
+ for(let i=0;i<9;i++)block(-.86+i*.2,1.112,.32,.075,.012,.06,i%3?M.chip:M.tin,.004);
+ for(let i=0;i<9;i++)block(1.112,-.86+i*.2,.32,.012,.075,.06,i%3?M.chip:M.gold,.004);
+ for(let i=0;i<3;i++)lamp(.62+i*.13,1.105,.34,.016);
+ block(-.62,-.80,top+.001,.36,.26,.004,M.tin,.01);
+}
+// Minisforum MS-A2: a flat black shell, diagonal slats over the front and a perforated strip on top.
+function msa2(){
+ for(const x of [-.86,.86])for(const y of [-.8,.8])foot(x,y,.26,.20,.06);
+ block(0,-.03,.36,2.36,2.20,.60,M.black,.05);block(0,1.03,.36,2.40,.13,.63,M.black,.045);
+ const y=1.098;block(0,y-.012,.36,2.26,.030,.53,M.dark,.03);
+ const bar=(x,z,l)=>{const g=sub(x,y+.006,z);g.rotation.y=.66;block(0,0,0,.034,.014,l,M.deep,.006,g);};
+ for(let i=0;i<27;i++)bar(-1.02+i*.078,.545,.15);
+ for(let i=0;i<14;i++)bar(.02+i*.078,.40,i<3?.09:.15);
+ for(let i=0;i<9;i++)bar(.44+i*.074,.215,.13);
+ block(-.92,y+.008,.215,.15,.014,.085,M.iron,.02);rod([-.70,y,.215],[-.70,y+.012,.215],.026,M.deep,16);
+ usbA(-.50,y,.215);usbA(-.25,y,.215);slot(0,y,.215,.20,.085);
+ lamp(-.92,y+.012,.215,.013);
+ for(let i=0;i<8;i++)for(let j=0;j<17;j++){const x=.36+i*.078+(j%2)*.039,yy=-.74+j*.078;rod([x,yy,.657],[x,yy,.663],.024,M.deep,8);}
+}
+// JMCD 9S2: nine hot-swap trays side by side under a mesh front, 350 by 290 by 275 mm.
+function jmcd(){
+ const w=2.36,d=1.95,h=1.84;
+ for(const x of [-.98,.98])for(const y of [-.76,.76])foot(x,y,.2,.2,.08);
+ block(0,0,h/2+.08,w,d,h,M.black,.045);
+ const y=d/2;block(0,y+.004,.53,w-.12,.030,.82,M.deep,.02);
+ for(let i=0;i<9;i++){const x=-1.0+i*.25;
+  block(x,y+.030,.53,.226,.060,.78,M.iron,.018);
+  for(let k=0;k<6;k++)block(x,y+.064,.42+k*.070,.130,.012,.030,M.deep,.004);
+  block(x,y+.075,.245,.120,.040,.110,M.al,.012);lamp(x,y+.056,.865,.014);}
+ block(0,y+.012,1.44,w-.12,.036,.86,M.dark,.02);
+ for(let i=0;i<34;i++)block(-1.0+i*.0606,y+.034,1.38,.026,.012,.62,M.deep,.004);
+ for(let k=0;k<6;k++)block(0,y+.038,1.13+k*.10,2.04,.010,.014,M.dark,.003);
+ rod([-.98,y+.03,1.79],[-.98,y+.052,1.79],.046,M.al,28);usbA(-.62,y+.03,1.79);usbA(-.36,y+.03,1.79);slot(-.12,y+.03,1.79,.13,.055,true);
+ for(let i=0;i<9;i++)for(let j=0;j<5;j++)rod([w/2-.004,-.52+i*.10,1.10+j*.10],[w/2+.004,-.52+i*.10,1.10+j*.10],.030,M.deep,10);
+}
+// Framework Laptop 13: a silver 3:2 clamshell, its cards let into the sides.
+function framework(){
+ block(0,.04,.080,2.62,1.92,.145,M.al,.055);block(0,-.20,.157,2.30,.92,.018,M.deep,.02);
+ for(let r=0;r<5;r++)for(let c=0;c<14;c++){if(r===4&&c>3&&c<9)continue;const wide=r===4&&c===3;block(wide?-.12:-1.055+c*.162,-.55+r*.165,.176,wide?.94:.140,.136,.040,M.dark,.014);}
+ block(0,-.72,.168,2.24,.065,.030,M.dark,.01);
+ block(0,.62,.156,.96,.60,.014,M.iron,.012);block(0,.62,.163,.94,.58,.010,M.al,.004);
+ rod([-1.0,-.885,.175],[1.0,-.885,.175],.050,M.iron,20);
+ const side=sub(1.31,0,0);side.rotation.z=-Math.PI/2;
+ for(const x of [.12,.52]){block(x,-.004,.085,.32,.020,.095,M.edge,.02,side);slot(x,.004,.085,.15,.050,true,side);}
+ screen(0,-.90,.185,2.60,1.80,.16,M.iron,.055,group,.060);
+}
+// A JetKVM: a flat grey body rising to a tall head, its front one screen with round corners.
+function jetkvm(){
+ const g=sub(0,-.10,0);
+ const profile=new T.Shape();[[-1.0,.06],[.50,.06],[.66,1.22],[.28,1.26],[.02,.78],[-1.0,.66]].forEach(([y,z],i)=>i?profile.lineTo(y,z):profile.moveTo(y,z));profile.closePath();
+ const body=new T.ExtrudeGeometry(profile,{depth:1.42,bevelEnabled:true,bevelThickness:.05,bevelSize:.05,bevelSegments:4});
+ const P=body.getAttribute('position'),N=body.getAttribute('normal');
+ for(const A of [P,N])for(let i=0;i<A.count;i++){const a=A.getX(i),b=A.getY(i),c=A.getZ(i);A.setXYZ(i,A===P?c-.71:c,a,b);}
+ put(body,M.iron,0,0,0,g);
+ const face=sub(0,.61,.655,g);face.rotation.x=-.137;
+ const glass=pad(1.50,1.24,.06,.24,.02,M.glass,0,face);glass.rotation.x=-Math.PI/2;glass.position.set(0,-.004,0);
+ const lit=block(0,.066,0,1.26,.006,1.00,M.display,.003,face);lit.userData.screen=true;
+ const side=sub(.76,0,0,g);side.rotation.z=-Math.PI/2;
+ for(let i=0;i<7;i++)for(let j=0;j<4;j++)rod([.40+i*.075,-.004,.24+j*.075],[.40+i*.075,.006,.24+j*.075],.020,M.deep,10,side);
+ block(-.12,.002,.30,.24,.010,.034,M.deep,.012,side);lamp(-.32,.0,.18,.014,side);
+}
+
+// nixbox: its case, and in front of it the management card that is on its board.
+function nixbox(){
+ const whole=group,box=sub(-.04,-.50,0,whole);box.scale.setScalar(.88);group=box;jmcd();
+ const card=sub(.52,1.12,0,whole);card.scale.setScalar(.56);group=card;bmc();group=whole;
+}
+
+const draw={nixbox,jetkvm,flint2,nwa50,hagreen,msa2,jmcd,framework,bmc,printer,minipc:mini,nas,pi,desktop,server,rack,router,allinone,laptop,tv,tablet,phone,usb,hosted,vm,unknown,uplink};
+const ff=n=>+n.toFixed(5);
+// Where a kind takes stickers: per face its corner `o` and edges `x` (the sticker's right) and `y` (its down) in the
+// 200 x 150 frame, the edges' lengths in units, how bright the render lights it in light and in dark, and the parts
+// of it that take none, as rectangles [u0, v0, u1, v1] in face units (0 to 1 along x and y).
+// A part takes none where the camera sees something else first: a port, a drive tray, a screen, an antenna in front.
+// A face where less than a fifth is free, or shorter than 0.3 units, is no face.
+const sat=v=>Math.max(0,Math.min(1,v));
+const project=p=>[100+25*(p.x-p.y),90.93+14.4338*(p.x+p.y)-28.8675*p.z];
+// render.cpp's `illum` for a flat face with normal n, its key light at the mean of its jitter, without occlusion or
+// gloss. A sticker is paper on that face: the same light shades it.
+const key=new T.Vector3(-.3,.62,1.3).normalize(),bounce=new T.Vector3(.83,-.2,.34).normalize();
+const shadeOf=n=>{const top=sat(n.z),front=sat(n.y),soft=sat(n.dot(key)),fill=sat(n.dot(bounce));
+ return [.73+.105*top+.136*soft+.07*front+.025*fill,.43+.20*top+.19*soft+.075*front+.059*fill].map(v=>+Math.min(1,v).toFixed(3));};
+const toCamera=new T.Vector3(1,1,1).normalize(),GRID=20;
+function stickerFaces(device){
+ const meshes=[];device.traverse(o=>{if(o.isMesh&&materials[o.userData.mat].name!=='ghost')meshes.push(o);});
+ const ray=new T.Raycaster(),best={};
+ device.traverse(o=>{if(!o.userData.faces)return;const {w,d,h,r}=o.userData.box,a=w/2-r,b=d/2-r,c=h/2-r;
+  const local={top:[[-a,-b,h/2],[2*a,0,0],[0,2*b,0]],left:[[-a,d/2,c],[2*a,0,0],[0,0,-2*c]],right:[[w/2,b,c],[0,-2*b,0],[0,0,-2*c]]};
+  for(const id of o.userData.faces){
+   const [p,dx,dy]=local[id],O=new T.Vector3(...p).applyMatrix4(o.matrixWorld);
+   const X=new T.Vector3(p[0]+dx[0],p[1]+dx[1],p[2]+dx[2]).applyMatrix4(o.matrixWorld).sub(O);
+   const Y=new T.Vector3(p[0]+dy[0],p[1]+dy[1],p[2]+dy[2]).applyMatrix4(o.matrixWorld).sub(O);
+   const blocked=[];let free=0;
+   for(let j=0;j<GRID;j++){const row=[];for(let i=0;i<GRID;i++){
+    const at=O.clone().addScaledVector(X,(i+.5)/GRID).addScaledVector(Y,(j+.5)/GRID);
+    ray.set(at.clone().addScaledVector(toCamera,10),toCamera.clone().negate());
+    const [hit]=ray.intersectObjects(meshes,false),seen=!hit||hit.distance>10-.004;
+    row.push(!seen);if(seen)free++;}blocked.push(row);}
+   const units=[X.length(),Y.length()],share=free/GRID/GRID;
+   if(share<.2||Math.min(...units)<.3||(best[id]&&best[id].area>=share*units[0]*units[1]))continue;
+   const [ox,oy]=project(O),[xx,xy]=project(O.clone().add(X)),[yx,yy]=project(O.clone().add(Y));
+   best[id]={area:share*units[0]*units[1],face:{id,o:[ox,oy].map(ff),x:[xx-ox,xy-oy].map(ff),y:[yx-ox,yy-oy].map(ff),units:units.map(ff),shade:shadeOf(X.clone().cross(Y).normalize()),keepOut:rects(blocked)}};
+  }
+ });
+ return ['top','left','right'].flatMap(id=>best[id]?[best[id].face]:[]);
+}
+// The blocked cells as few rectangles: each row's runs, a run joined with the same run of the rows under it.
+function rects(blocked){
+ const runs=blocked.map(row=>{const out=[];for(let i=0;i<GRID;i++)if(row[i]){let k=i;while(k<GRID&&row[k])k++;out.push(i+':'+k);i=k;}return out;});
+ const out=[];
+ for(let j=0;j<GRID;j++)for(const run of runs[j]){let k=j+1;while(k<GRID&&runs[k].includes(run)){runs[k]=runs[k].filter(r=>r!==run);k++;}
+  const [i0,i1]=run.split(':').map(Number);out.push([i0/GRID,j/GRID,i1/GRID,k/GRID].map(ff));}
+ return out;
+}
+// What a model stands on: the boxes of its solid parts that reach within REACH of the plate, a body on short feet
+// included, joined where they come within JOIN of each other, as [x0, y0, x1, y1]. A ghost's outline is no part, so
+// a model that floats, as the hosted computer and the VM do, stands on nothing. The app darkens the plate round them
+// where the model touches it (frontend/src/lib/computer-pictures/contact.ts).
+const REACH=.14,JOIN=.1;
+function feet(device){
+ const boxes=[];
+ device.traverse(o=>{if(!o.isMesh||o.userData.mat===M.ghost)return;const b=new T.Box3().setFromObject(o);if(b.min.z<=REACH)boxes.push([b.min.x,b.min.y,b.max.x,b.max.y]);});
+ const near=(a,b)=>a[0]-JOIN<=b[2]&&b[0]-JOIN<=a[2]&&a[1]-JOIN<=b[3]&&b[1]-JOIN<=a[3];
+ // Each join starts over, since the grown box may now reach one already passed.
+ for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){
+  const a=boxes[i],b=boxes[j];if(!near(a,b))continue;
+  boxes[i]=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])];boxes.splice(j,1);i=-1;break;
+ }
+ return boxes.sort((a,b)=>a[0]-b[0]).map(b=>b.map(ff));
+}
+for(const kind of argv.slice(1).length?argv.slice(1):kinds){
+ root=new T.Group();group=root;plate();device=sub(0,0,0,root);group=device;if(kind!=='plate')draw[kind]();
+ if(kind==='minipc')device.scale.set(1.09,1.09,1.17);
+ if(kind==='nas')device.scale.set(1.065,1.065,1);
+ if(kind==='framework')device.scale.setScalar(.92);
+ root.updateMatrixWorld(true);
+ const all=[],bounds=new T.Box3().setFromObject(device),projected=[],modes=new Set(),leds=[],antennas=[];
+ root.traverse(o=>{if(o.userData.tip)antennas.push(o.getWorldPosition(new T.Vector3()));if(!o.isMesh)return;
+ const m=o.userData.mat, geom=o.geometry,P=geom.getAttribute('position'),N=geom.getAttribute('normal'),idx=geom.index,n=idx?idx.count:P.count;
+ if(materials[m].mode===2)leds.push(new T.Box3().setFromObject(o).getCenter(new T.Vector3()));
+ const normalM=new T.Matrix3().getNormalMatrix(o.matrixWorld),pos=new T.Vector3(),nor=new T.Vector3();if(o.parent!==root)modes.add(materials[m].mode);
+ const v=P.count;const points=new Float32Array(v*6);
+ for(let i=0;i<v;i++){pos.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld);nor.fromBufferAttribute(N,i).applyMatrix3(normalM).normalize();
+ points.set([pos.x,pos.y,pos.z,nor.x,nor.y,nor.z],i*6);
+ if(o.parent!==root)projected.push(90.93+14.43375673*(pos.x+pos.y)-28.86751346*pos.z);}
+ for(let t=0;t<n;t+=3){const ids=[0,1,2].map(j=>(idx?idx.getX(t+j):t+j)*6);
+ const [a,b,c]=ids;const ab=new T.Vector3(points[b]-points[a],points[b+1]-points[a+1],points[b+2]-points[a+2]),ac=new T.Vector3(points[c]-points[a],points[c+1]-points[a+1],points[c+2]-points[a+2]);if(ab.cross(ac).lengthSq()<1e-14)continue;
+ for(const id of ids)for(let q=0;q<6;q++)all.push(points[id+q]);all.push(m);}
+ });
+ const v=new Float32Array(all);fs.writeFileSync(path.join(out,kind+'.tri'),Buffer.from(v.buffer));
+ if(kind==='plate'){const b=new T.Box3().setFromObject(root);fs.writeFileSync(path.join(out,'plate.json'),JSON.stringify({bounds:[b.min,b.max].map(v=>v.toArray().map(ff))}));console.log('plate');continue;}
+ // Modes 2 and 3 are the status LED and the display: the app gets a lamp or screen layer for them. The LED centres
+ // and signal tips let it light single LEDs and start signal arcs on the picture.
+ const spots=list=>list.sort((a,b)=>a.x-b.x||a.z-b.z).map(v=>v.toArray().map(ff));
+ const meta={kind,triangles:all.length/19,footprint:[ff(bounds.max.x-bounds.min.x),ff(bounds.max.y-bounds.min.y)],bounds:[bounds.min,bounds.max].map(v=>v.toArray().map(ff)),feet:feet(device),bodyTop:ff(projected.reduce((n,x)=>Math.min(n,x),999)),bodyBottom:ff(projected.reduce((n,x)=>Math.max(n,x),-999)),screen:modes.has(3),lamp:modes.has(2),leds:spots(leds),antennas:spots(antennas),faces:stickerFaces(device)};
+ fs.writeFileSync(path.join(out,kind+'.json'),JSON.stringify(meta));console.log(kind,meta.triangles,meta.bodyTop,meta.bodyBottom);
+}
+fs.writeFileSync(path.join(out,'mats.txt'),materials.map(({light,dark,rough,metal,mode})=>[...([light,dark].flatMap(hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255))),rough,metal,mode].join(' ')).join('\n'));

@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "fosskar.homelab",
+	"version": "0.1.0",
+	"title": "Homelab",
+	"description": "Machines and alerts of a NixOS homelab: the fleet from nixfiles, live health from Grafana and Gatus, and a button that starts an agent session to investigate."
+}

@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "fosskar.netbird-share",
+	"version": "0.1.0",
+	"title": "Share via NetBird",
+	"description": "Public invite links to this Pi through your own NetBird proxy, beside the normal Share."
+}

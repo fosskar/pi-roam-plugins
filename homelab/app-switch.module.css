@@ -1,0 +1,146 @@
+/* The title bar's alert badge, app launcher and their popovers: Pi's own tokens, as they stand in Pi's bar. */
+.bar {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.badge,
+.trigger {
+	position: relative;
+	display: grid;
+	place-items: center;
+	min-inline-size: 40px;
+	min-block-size: 40px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: var(--semantic-color-text-secondary);
+	cursor: pointer;
+}
+
+.badge:is(:hover, [aria-expanded="true"]),
+.trigger:is(:hover, [aria-expanded="true"]) {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-primary);
+}
+
+.badge:focus-visible,
+.trigger:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+}
+
+.badge .count {
+	position: absolute;
+	inset-block-start: 2px;
+	inset-inline-end: 0;
+}
+
+.count {
+	min-inline-size: 16px;
+	box-sizing: border-box;
+	padding-inline: 4px;
+	border-radius: 8px;
+	background: light-dark(#cd433e, #e65b53);
+	color: light-dark(#ffffff, #181818);
+	font-size: 10px;
+	font-weight: 600;
+	line-height: 16px;
+	text-align: center;
+}
+
+/* The alerts under the count. */
+.peek {
+	display: flex;
+	flex-direction: column;
+	inline-size: min(280px, 100vw - 48px);
+}
+
+.peek a {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 8px 10px;
+	border-radius: 6px;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	text-decoration: none;
+	overflow-wrap: anywhere;
+}
+
+.peek a:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.peek a:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+}
+
+.peek b {
+	font-weight: 600;
+}
+
+.peek :is(small, .all) {
+	color: var(--semantic-color-text-secondary);
+	font-size: 12px;
+}
+
+/* The app launcher popover menu. */
+.menu {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-inline-size: 180px;
+	max-inline-size: min(260px, 100vw - 48px);
+}
+
+.item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-block-size: 40px;
+	padding: 8px 10px;
+	box-sizing: border-box;
+	border-radius: var(--semantic-dimension-radius-small);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	text-decoration: none;
+}
+
+.item:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.item[aria-current="page"] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	font-weight: 600;
+}
+
+.item:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+}
+
+.itemIcon {
+	display: grid;
+	place-items: center;
+	flex: none;
+	color: var(--semantic-color-text-secondary);
+}
+
+.item[aria-current="page"] .itemIcon {
+	color: var(--semantic-color-text-primary);
+}
+
+.itemLabel {
+	flex: 1 1 auto;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.itemCheck {
+	display: grid;
+	place-items: center;
+	flex: none;
+	color: var(--semantic-color-text-primary);
+}

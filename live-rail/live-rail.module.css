@@ -1,0 +1,401 @@
+/* The live sidebar. Colour only in the small project squares and what needs the reader; what is live reads bright, the
+ * rest quiet. */
+.rail {
+	/* What Pi's rows, tree and pins read of the sidebar around them. */
+	--rail-step: calc(var(--semantic-dimension-size-icon) + var(--semantic-dimension-space-control-gap-large));
+	--rail-group-gap: 8px;
+	display: flex;
+	flex-direction: column;
+	padding-inline: var(--rail-inset, 0px);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/* A desktop's rows are denser than Pi's: its own measures, set smaller for all that is drawn in here. */
+@media (width >= 48rem) {
+	.rail {
+		--rail-inset: 8px;
+		--rail-row-start: 8px;
+		--rail-row-end: 8px;
+		--semantic-dimension-size-icon: 16px;
+		--semantic-dimension-size-medium: 30px;
+		--semantic-dimension-space-control-gap-large: 8px;
+		--semantic-dimension-radius-small: 7px;
+		--semantic-typography-ui-secondary: 400 13px / 20px var(--semantic-font-family-ui);
+		--semantic-typography-ui-tertiary: 400 11.5px / 16px var(--semantic-font-family-ui);
+	}
+
+	/* New, the filter and the projects stay while the sessions scroll under them. */
+	.top {
+		position: sticky;
+		inset-block-start: 0;
+		z-index: 2;
+		background: var(--semantic-color-background-canvas);
+	}
+}
+
+.rail ul {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* What is live is bright, what is over quiet, an unread answer bold. */
+.rail li:is(
+		[data-live-state="needs"],
+		[data-live-state="failed"],
+		[data-live-state="done"],
+		[data-live-state="working"]
+	)
+	a[data-coding-row] {
+	color: var(--semantic-color-text-primary);
+}
+
+.rail li[data-live-state="done"] a[data-coding-row] {
+	font-weight: 600;
+}
+
+.top {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding-block-end: 6px;
+}
+
+.top > .start {
+	justify-content: center;
+	inline-size: 100%;
+	min-block-size: 34px;
+	border-radius: 8px;
+	background: var(--semantic-color-text-primary);
+	color: var(--semantic-color-background-canvas);
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: 600;
+}
+
+.top > .start:hover {
+	background: color-mix(in oklab, var(--semantic-color-text-primary) 88%, var(--semantic-color-background-canvas));
+}
+
+/* Pi's Search, on a phone. */
+.top > [data-icon-start] {
+	justify-content: flex-start;
+	color: var(--semantic-color-text-secondary);
+}
+
+.filter {
+	box-sizing: border-box;
+	inline-size: 100%;
+	min-block-size: 32px;
+	padding: 0 8px;
+	border: 0;
+	border-block-end: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 0;
+	background: none;
+	color: var(--semantic-color-text-primary);
+	font: inherit;
+}
+
+.filter::placeholder {
+	color: var(--semantic-color-text-secondary);
+	opacity: 1;
+}
+
+.filter:focus {
+	border-block-end-color: var(--semantic-color-text-primary);
+	outline: none;
+}
+
+.chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px;
+	min-inline-size: 0;
+	margin: 0;
+	padding: 0 4px;
+	border: 0;
+}
+
+.chips button {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-inline-size: 26px;
+	min-block-size: 26px;
+	max-inline-size: 100%;
+	padding-inline: 7px;
+	border: 0;
+	border-radius: 7px;
+	background: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	cursor: pointer;
+}
+
+.chips button > span:last-child:not(:first-child) {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.chips button[aria-pressed="true"] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	color: var(--semantic-color-text-primary);
+}
+
+.chips button[data-asks]::after {
+	content: "";
+	position: absolute;
+	inset-block-start: 4px;
+	inset-inline-end: 3px;
+	inline-size: 5px;
+	block-size: 5px;
+	border: 1.5px solid var(--semantic-color-background-canvas);
+	border-radius: 50%;
+	background: var(--semantic-color-text-primary);
+}
+
+.chips .other {
+	margin-inline-start: auto;
+	padding-inline: 5px;
+}
+
+.other svg {
+	inline-size: 16px;
+	block-size: 16px;
+}
+
+@media (hover: hover) {
+	.chips button:not([aria-pressed="true"]):hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+		color: var(--semantic-color-text-primary);
+	}
+}
+
+:is(.chips button, .title, .rest):focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+}
+
+.title,
+.rail [data-coding-pinned-label] {
+	/* Starts where the squares do, centred in the rows' icon box. */
+	padding-block: 10px 4px;
+	padding-inline: calc(var(--rail-row-start) + (var(--semantic-dimension-size-icon) - 10px) / 2) var(--rail-row-end);
+	min-block-size: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	font-weight: 500;
+}
+
+.title {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	box-sizing: border-box;
+	inline-size: 100%;
+	margin: 0;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	text-align: start;
+}
+
+button.title {
+	cursor: pointer;
+}
+
+.title span {
+	font-weight: 400;
+}
+
+.title svg {
+	inline-size: 14px;
+	block-size: 14px;
+	margin-inline-start: auto;
+	opacity: 0;
+}
+
+.title[aria-expanded="false"] svg {
+	opacity: 1;
+	rotate: -90deg;
+}
+
+.title:is(:hover, :focus-visible) {
+	color: var(--semantic-color-text-primary);
+}
+
+.title:is(:hover, :focus-visible) svg {
+	opacity: 1;
+}
+
+.project {
+	margin-block-start: 8px;
+}
+
+/* The project's own row says the colour: its sessions stand under its name. */
+.sessions .square {
+	visibility: hidden;
+}
+
+/* Without hover Pi shows a fold's arrow in its icon's place: an open project keeps its colour. */
+@media (hover: none) {
+	.project [data-coding-fold][aria-expanded="true"] > span:first-child {
+		display: inline-flex;
+	}
+
+	.project [data-coding-fold][aria-expanded="true"] > span:last-child {
+		display: none;
+	}
+}
+
+.rest {
+	display: block;
+	inline-size: 100%;
+	min-block-size: 26px;
+	padding-block: 0;
+	padding-inline: calc(var(--rail-row-start) + var(--rail-step)) var(--rail-row-end);
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	text-align: start;
+	cursor: pointer;
+}
+
+.rest:hover {
+	color: var(--semantic-color-text-primary);
+}
+
+.project > a[data-coding-row],
+.project > :not(ul) a[data-coding-row] {
+	color: var(--semantic-color-text-primary);
+	font-weight: 600;
+}
+
+/* An archived row on the rows' grid. */
+.archived {
+	display: flex;
+	align-items: center;
+	gap: calc(var(--semantic-dimension-space-control-gap-large) + (var(--semantic-dimension-size-icon) - 10px) / 2);
+	min-block-size: var(--semantic-dimension-size-medium);
+	padding-inline: calc(var(--rail-row-start) + (var(--semantic-dimension-size-icon) - 10px) / 2) var(--rail-row-end);
+	border-radius: var(--semantic-dimension-radius-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.archived > button:first-of-type {
+	flex: 1;
+	min-inline-size: 0;
+	padding: 5px 0;
+	overflow: hidden;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+@media (hover: hover) {
+	.archived:hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+}
+
+/* A finger's targets. */
+@media (width < 48rem) {
+	.rail {
+		gap: 4px;
+	}
+
+	.title,
+	.rest,
+	.top > .start,
+	.filter,
+	.chips button {
+		min-block-size: var(--semantic-dimension-size-large);
+	}
+
+	.chips button {
+		min-inline-size: var(--semantic-dimension-size-large);
+	}
+
+	/* Under 16 px a phone zooms into the field. */
+	.filter {
+		font-size: 16px;
+	}
+}
+
+.square {
+	flex: none;
+	box-sizing: border-box;
+	inline-size: 10px;
+	block-size: 10px;
+	border: 1.5px solid color-mix(in oklab, var(--semantic-color-icon-secondary) 45%, transparent);
+	border-radius: 3px;
+}
+
+.square[data-hue] {
+	border: 0;
+	background: var(--hue);
+}
+
+.square[data-hue="0"] {
+	--hue: #b58500;
+}
+
+.square[data-hue="1"] {
+	--hue: #0aa68a;
+}
+
+.square[data-hue="2"] {
+	--hue: #5b90e8;
+}
+
+.square[data-hue="3"] {
+	--hue: #b874b4;
+}
+
+.square[data-hue="4"] {
+	--hue: #c4705a;
+}
+
+.square[data-hue="5"] {
+	--hue: #7f9440;
+}
+
+.mark {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.mark[data-state="needs"] {
+	color: light-dark(#8f6200, #d9a520);
+}
+
+.asks {
+	inline-size: var(--semantic-dimension-size-icon-small);
+	color: light-dark(#8f6200, #d9a520);
+	font-weight: 700;
+	text-align: center;
+}
+
+.note {
+	margin: 0;
+	padding-inline: var(--rail-row-start) var(--rail-row-end);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}

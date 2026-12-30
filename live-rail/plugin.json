@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "fosskar.live-rail",
+	"version": "0.1.0",
+	"title": "Live sidebar",
+	"description": "The Coding sidebar by project: in each, the sessions that need you, are done or work now first, then the latest others."
+}

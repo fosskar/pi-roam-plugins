@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "fosskar.automation",
+	"version": "0.1.0",
+	"title": "Automation",
+	"description": "Schedules that wake a session's agent on a timer or once at a time: the agent sets them up, each run's answer is its report, and the Coding sidebar lists them.",
+	"icon": "calendar_month",
+	"requires": ["pi.harness", "pi.sessions", "pi.coding"]
+}

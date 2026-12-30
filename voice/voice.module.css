@@ -1,0 +1,183 @@
+.mic,
+.recording {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.failure {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--semantic-color-text-secondary);
+	font: inherit;
+	text-align: end;
+	cursor: pointer;
+}
+
+.elapsed {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-variant-numeric: tabular-nums;
+}
+
+.elapsed::before {
+	inline-size: 8px;
+	block-size: 8px;
+	border-radius: 50%;
+	background: #d6423b;
+	content: "";
+	animation: beat 1.2s ease-in-out infinite;
+}
+
+@keyframes beat {
+	50% {
+		opacity: 0.3;
+	}
+}
+
+.liveBar {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-block-size: 44px;
+	max-inline-size: 100%;
+	padding: 2px 4px 2px 2px;
+	border-radius: 999px;
+	background: var(--semantic-color-surface-secondary, rgba(128, 128, 128, 0.12));
+	color: var(--semantic-color-text-primary, inherit);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.orbButton {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	inline-size: 44px;
+	block-size: 44px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	--voice-level: 0;
+	--orb-color: #2f7cf6;
+}
+
+.orbButton[data-state="hearing"] {
+	--orb-color: #16a34a;
+}
+
+.orbButton[data-state="speaking"] {
+	--orb-color: #7c3aed;
+}
+
+.orbButton[data-state="thinking"],
+.orbButton[data-state="transcribing"],
+.orbButton[data-state="starting"] {
+	--orb-color: #d97706;
+}
+
+.orbButton[data-state="muted"] {
+	--orb-color: #737373;
+}
+
+.orb {
+	inline-size: 20px;
+	block-size: 20px;
+	border-radius: 50%;
+	background: var(--orb-color);
+	transform: scale(calc(1 + var(--voice-level, 0) * 0.45));
+	transition:
+		transform 80ms linear,
+		background-color 180ms ease;
+}
+
+.orbRing {
+	position: absolute;
+	inline-size: 32px;
+	block-size: 32px;
+	border-radius: 50%;
+	background: var(--orb-color);
+	opacity: calc(0.18 + var(--voice-level, 0) * 0.35);
+	transform: scale(calc(0.9 + var(--voice-level, 0) * 0.45));
+	transition:
+		transform 80ms linear,
+		opacity 120ms linear,
+		background-color 180ms ease;
+	pointer-events: none;
+}
+
+.orbButton[data-state="listening"] .orbRing,
+.orbButton[data-state="thinking"] .orbRing,
+.orbButton[data-state="transcribing"] .orbRing,
+.orbButton[data-state="starting"] .orbRing {
+	animation: orbPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes orbPulse {
+	0%,
+	100% {
+		transform: scale(0.9);
+		opacity: 0.16;
+	}
+	50% {
+		transform: scale(1.18);
+		opacity: 0.34;
+	}
+}
+
+.statusGroup {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+	gap: 2px;
+}
+
+.statusText {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-weight: 500;
+}
+
+.liveControls {
+	display: inline-flex;
+	align-items: center;
+	flex: 0 0 auto;
+	gap: 2px;
+}
+
+.touchButton {
+	min-inline-size: 44px;
+	min-block-size: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.elapsed::before,
+	.orbButton[data-state="listening"] .orbRing,
+	.orbButton[data-state="thinking"] .orbRing,
+	.orbButton[data-state="transcribing"] .orbRing,
+	.orbButton[data-state="starting"] .orbRing {
+		animation: none;
+	}
+	.orb,
+	.orbRing {
+		transition: none;
+	}
+}
+
+.read {
+	color: inherit;
+}
+
+.read .failed {
+	margin-inline-start: 6px;
+	font: var(--semantic-typography-ui-tertiary);
+	white-space: nowrap;
+}

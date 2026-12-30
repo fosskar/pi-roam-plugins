@@ -1,0 +1,46 @@
+/* A machine's picture: layers of one 4:3 frame over each other. */
+.picture {
+	position: relative;
+	display: block;
+	inline-size: 100%;
+	aspect-ratio: 4 / 3;
+}
+
+.layer,
+.lamp {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+/* The status lamp: the layer says where its light falls, the signal its colour. */
+.lamp {
+	background: #4fd58a;
+	mask-size: 100% 100%;
+	mix-blend-mode: screen;
+}
+
+.picture[data-signal="needs"] .lamp {
+	background: #ff5f55;
+}
+
+.picture[data-signal="waits"] .lamp {
+	background: #ffc040;
+}
+
+.outline {
+	display: block;
+	inline-size: 100%;
+	aspect-ratio: 4 / 3;
+	fill: none;
+	stroke: var(--hl-dim);
+	stroke-dasharray: 3 2.5;
+	stroke-width: 1;
+}
+
+.icon {
+	display: block;
+	flex: none;
+	border-radius: 9px;
+}

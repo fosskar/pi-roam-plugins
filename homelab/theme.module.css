@@ -1,0 +1,33 @@
+/* The app's colours, light and dark by the page's scheme: the two themes of nixfiles' `desktop/theme.nix`. Which one shows
+ * is `THEME` in `config.ts`. */
+.greyTeal {
+	--hl-paper: light-dark(#eaeaea, #181818);
+	--hl-rail: light-dark(#e0e0e0, #121212);
+	--hl-sheet: light-dark(#fafafa, #202020);
+	--hl-stage: light-dark(#f2f2f2, #303030);
+	--hl-raised: light-dark(#fafafa, #424242);
+	--hl-ink: light-dark(#181818, #cccccc);
+	--hl-muted: light-dark(#616161, #9d9d9d);
+	--hl-dim: light-dark(#9d9d9d, #616161);
+	--hl-accent: light-dark(#00836c, #16a085);
+	--hl-on-accent: light-dark(#ffffff, #181818);
+	--hl-live: light-dark(#16844b, #43a66a);
+	--hl-waits: light-dark(#956d00, #b68601);
+	--hl-needs: light-dark(#cd433e, #e65b53);
+}
+
+.piJade {
+	--hl-paper: light-dark(#dcdcdc, #1f1f1f);
+	--hl-rail: light-dark(#d4d4d4, #181818);
+	--hl-sheet: light-dark(#ebebeb, #262626);
+	--hl-stage: light-dark(#e4e4e4, #343434);
+	--hl-raised: light-dark(#ebebeb, #4a4a4a);
+	--hl-ink: light-dark(#222222, #c7c7c7);
+	--hl-muted: light-dark(#5b5b5b, #9b9b9b);
+	--hl-dim: light-dark(#8c8c8c, #6c6c6c);
+	--hl-accent: light-dark(#1f7855, #6fc29b);
+	--hl-on-accent: light-dark(#ffffff, #1f1f1f);
+	--hl-live: light-dark(#1f7855, #6fc29b);
+	--hl-waits: light-dark(#8a6403, #f1be58);
+	--hl-needs: light-dark(#a85044, #f09082);
+}
