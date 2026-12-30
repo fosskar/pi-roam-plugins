@@ -53,7 +53,9 @@ type Made = Parameters<ReturnType<typeof useAction>["run"]>[0];
 
 /** The parts of a message naming `machine` where the room's desk is known. */
 export function naming(room: Room, machine: string): SendPart {
-	return room.desk === "" ? machine : mentionPart(MachineMention, { ...room, machine }, machine);
+	return room.desk === ""
+		? machine
+		: mentionPart(MachineMention, { workspace: room.workspace, desk: room.desk, machine }, machine);
 }
 
 /** Opens the room once per page where there is none, or it is gone; answers why it couldn't. */
