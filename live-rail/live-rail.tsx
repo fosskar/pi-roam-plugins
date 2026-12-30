@@ -39,6 +39,7 @@ import { huesOf, RowsKnowing, Session, SessionIfOpen, Square, useOpen, useRowsMo
 const SEARCH = "pi.coding.search";
 const PINNED = "pi.coding.pinned-section";
 const PLACES = "pi.coding.places";
+const ARCHIVE = "pi.coding.archive-section";
 
 /** The app's list, not a history entry's: moving between sessions opens no new one. */
 const APP = { screen: CodingApp } as const;
@@ -85,7 +86,9 @@ export function LiveRail({ model }: { readonly model: RailModel }) {
 	const filtering = place !== undefined || searching;
 	const section = (part: string) => sections.find((each) => each.part === part);
 	const pinned = section(PINNED);
-	const others = sections.filter(({ part }) => part !== SEARCH && part !== PINNED && part !== PLACES);
+	const others = sections.filter(
+		({ part }) => part !== SEARCH && part !== PINNED && part !== PLACES && part !== ARCHIVE,
+	);
 	const draw = ({ part, component: Part }: CodingRailSection, given = model) => (
 		<Part key={part} model={given} root={root} />
 	);

@@ -85,7 +85,7 @@ export function useRoom(held: Held<typeof FleetKind.contract, readonly ["room"]>
 }
 
 /** The chats in `room`; `onSession` hears each one as `start` opens or makes it. */
-export function useChats(room: Room, current: SessionId | null, onSession: (session: SessionId) => void): Chats {
+export function useChats(room: Room, _current: SessionId | null, onSession: (session: SessionId) => void): Chats {
 	const { t } = useMessages(messages);
 	const place = useWorkspace(room.workspace === "" ? undefined : room.workspace, CHILDREN);
 	// Pi's own default, as it is now: the room's project keeps the one from when it was made.
@@ -118,7 +118,8 @@ export function useChats(room: Room, current: SessionId | null, onSession: (sess
 		[children],
 	);
 	const preferred = useMemo(() => rows.find((row) => row.name === ORCHESTRATOR_NAME)?.session, [rows]);
-	const target = current ?? preferred;
+	// Actions (Deploy, Investigate, Ask) always go to the Orchestrator session, never an unrelated older chat.
+	const target = preferred;
 	const maker = place.kind === "ready" ? place.held.can.make : undefined;
 	const known =
 		maker !== undefined &&
