@@ -117,10 +117,7 @@ export function useChats(room: Room, current: SessionId | null, onSession: (sess
 				.toSorted((a, b) => b.at - a.at),
 		[children],
 	);
-	const preferred = useMemo(
-		() => rows.find((row) => row.name === ORCHESTRATOR_NAME)?.session ?? rows[0]?.session,
-		[rows],
-	);
+	const preferred = useMemo(() => rows.find((row) => row.name === ORCHESTRATOR_NAME)?.session, [rows]);
 	const target = current ?? preferred;
 	const maker = place.kind === "ready" ? place.held.can.make : undefined;
 	const known =
