@@ -1,6 +1,6 @@
 // The Homelab app, after Agave's: the agent at the left, a rail of the app's views, and the sheet showing the machines
 // (a map or a list), one machine, or the alerts. It draws the one fleet of the Pi wherever it is opened.
-import { idOf, PI_WORKSPACE, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { idOf, PI_WORKSPACE, type SessionId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	type AppProps,
 	ChatBubbleIcon,
@@ -82,11 +82,19 @@ function Homelab({ held, route }: HomelabProps) {
 	const { t } = useMessages(messages);
 	const { fleet, alerts, room, beszel, updates } = held.data;
 	const [session, setSession] = usePageSlot(ChatSlot);
+	const [pickedNew, setPickedNew] = useState(false);
+	const pickSession = (next: SessionId | null) => {
+		setPickedNew(next === null);
+		setSession(next);
+	};
 	const [asked, setAsked] = useState<Asked>();
 	// Whether a phone shows the agent, which lies over the homelab there.
 	const [chatting, setChatting] = useState(false);
 	const roomError = useRoom(held);
-	const chats = useChats(room, setSession);
+	const chats = useChats(room, session, pickSession);
+	useEffect(() => {
+		if (session === null && !pickedNew && chats.preferred !== undefined) setSession(chats.preferred);
+	}, [session, pickedNew, chats.preferred, setSession]);
 	const screen = route.value;
 	const { start } = chats;
 	const investigate =
@@ -163,7 +171,7 @@ function Homelab({ held, route }: HomelabProps) {
 				onAsked={() => setAsked(undefined)}
 				onClose={() => setChatting(false)}
 				onInvestigate={investigate}
-				onSession={setSession}
+				onSession={pickSession}
 				room={room}
 				roomError={roomError}
 				session={session}

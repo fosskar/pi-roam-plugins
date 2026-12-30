@@ -24,6 +24,8 @@ import { messages } from "./messages.ts";
 const NO_READ = [] as const;
 const CHILDREN = ["children"] as const;
 
+export const ORCHESTRATOR_NAME = "Orchestrator";
+
 /** One chat, as the history lists it. */
 export type ChatRow = {
 	readonly session: SessionId;
@@ -38,9 +40,11 @@ export type Opening = { readonly name: string; readonly parts: readonly SendPart
 export type Chats = {
 	/** Every chat, the newest first. */
 	readonly rows: readonly ChatRow[];
+	/** The existing chat to open or reuse by default: "Orchestrator" if present, else the newest. */
+	readonly preferred: SessionId | undefined;
 	/** Makes a chat (named by its first message where `name` is left out); `undefined` while it isn't known how. */
 	readonly make: ((name: string | undefined, context: Parameters<Made>[0]) => Promise<SessionId>) | undefined;
-	/** Starts one with a message ready; `undefined` while one starts, too. */
+	/** Sends a ready message into the current or preferred chat, or makes one when none exists; `undefined` while busy. */
 	readonly start: ((opening: Opening) => void) | undefined;
 	readonly models: ReturnType<typeof useSessionModels>;
 	readonly model: ModelChoice | null;
@@ -80,8 +84,8 @@ export function useRoom(held: Held<typeof FleetKind.contract, readonly ["room"]>
 	return error;
 }
 
-/** The chats in `room`; `onSession` hears each one as it is made by `start`. */
-export function useChats(room: Room, onSession: (session: SessionId) => void): Chats {
+/** The chats in `room`; `onSession` hears each one as `start` opens or makes it. */
+export function useChats(room: Room, current: SessionId | null, onSession: (session: SessionId) => void): Chats {
 	const { t } = useMessages(messages);
 	const place = useWorkspace(room.workspace === "" ? undefined : room.workspace, CHILDREN);
 	// Pi's own default, as it is now: the room's project keeps the one from when it was made.
@@ -113,6 +117,11 @@ export function useChats(room: Room, onSession: (session: SessionId) => void): C
 				.toSorted((a, b) => b.at - a.at),
 		[children],
 	);
+	const preferred = useMemo(
+		() => rows.find((row) => row.name === ORCHESTRATOR_NAME)?.session ?? rows[0]?.session,
+		[rows],
+	);
+	const target = current ?? preferred;
 	const maker = place.kind === "ready" ? place.held.can.make : undefined;
 	const known =
 		maker !== undefined &&
@@ -143,18 +152,26 @@ export function useChats(room: Room, onSession: (session: SessionId) => void): C
 			}
 		: undefined;
 	const begin = async (opening: Opening) => {
+		if (target !== undefined) {
+			setStarted({ session: target, parts: opening.parts, requestId: uuidv7() });
+			onSession(target);
+			return;
+		}
 		await action.run(async (ctx) => {
 			if (make === undefined) return;
-			const session = await make(opening.name, ctx);
+			const session = await make(ORCHESTRATOR_NAME, ctx);
 			setStarted({ session, parts: opening.parts, requestId: uuidv7() });
 			onSession(session);
 		});
 	};
 	return {
 		rows,
+		preferred,
 		make,
 		start:
-			make !== undefined && !action.pending && started === undefined ? (opening) => void begin(opening) : undefined,
+			(target !== undefined || make !== undefined) && !action.pending && started === undefined
+				? (opening) => void begin(opening)
+				: undefined,
 		models,
 		model,
 		setModel,
@@ -162,7 +179,7 @@ export function useChats(room: Room, onSession: (session: SessionId) => void): C
 			<>
 				<ErrorLine text={action.error} />
 				{started === undefined ? null : (
-					<FirstMessage key={started.session} onDone={() => setStarted(undefined)} started={started} />
+					<FirstMessage key={started.requestId} onDone={() => setStarted(undefined)} started={started} />
 				)}
 			</>
 		),
