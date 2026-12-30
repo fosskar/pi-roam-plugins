@@ -33,6 +33,7 @@
           ./netbird-share
           ./notifications
           ./orchestrator
+          ./sand-recall
           ./session-titles
           ./voice
           ./package.json
