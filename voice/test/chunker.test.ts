@@ -91,6 +91,56 @@ it("resets cleanly between messages", () => {
 	assert.deepEqual(chunker.flush(), []);
 });
 
+it("cuts the first chunk early on clause boundaries once 50 speakable chars accumulate", () => {
+	const chunker = new SpeechChunker(CODE);
+
+	// Under 50 speakable chars: comma does not trigger an early cut.
+	assert.deepEqual(chunker.push("Short intro, still going"), []);
+	// Reaches >= 50 speakable chars at the second comma: emits early first chunk.
+	const full =
+		"Short intro, still going without a period anywhere in sight, and then the rest of the first sentence continues, with another long clause that exceeds fifty characters easily, until it ends. ";
+	assert.deepEqual(chunker.push("Short intro, still going without a period anywhere in sight, and then"), [
+		"Short intro, still going without a period anywhere in sight,",
+	]);
+	// Subsequent chunks wait for a full sentence boundary even past 50 chars with commas.
+	assert.deepEqual(
+		chunker.push(
+			"Short intro, still going without a period anywhere in sight, and then the rest of the first sentence continues, with another long clause that exceeds fifty characters easily, until it ends",
+		),
+		[],
+	);
+	assert.deepEqual(chunker.push(full), [
+		"and then the rest of the first sentence continues, with another long clause that exceeds fifty characters easily, until it ends.",
+	]);
+
+	// After reset(), early first-chunk clause cutting applies again across all supported delimiters.
+	for (const delim of ["; ", " — ", " – ", " - "]) {
+		chunker.reset();
+		const prefix = "This opening clause is definitely longer than fifty characters";
+		assert.deepEqual(chunker.push(`${prefix}${delim}and more`), [`${prefix}${delim.trimEnd()}`]);
+		assert.deepEqual(chunker.flush(), ["and more"]);
+	}
+});
+
+it("does not clause-cut inside inline code, links, or formatted numbers", () => {
+	const chunker = new SpeechChunker(CODE);
+
+	// Link URL pads raw length past 50, but speakable length is under 50 and comma is inside link text.
+	assert.deepEqual(
+		chunker.push("See [this guide, part one](https://example.com/very/long/path/that/is/not/spoken) now"),
+		[],
+	);
+	// Comma inside inline code and inside a number (1,000) must not split.
+	chunker.reset();
+	assert.deepEqual(
+		chunker.push("When processing around 1,000 records with `foo, bar, baz` in memory without pausing"),
+		[],
+	);
+	assert.deepEqual(chunker.flush(), [
+		"When processing around 1,000 records with foo, bar, baz in memory without pausing",
+	]);
+});
+
 it("matches English and German stop commands ignoring case and punctuation", () => {
 	for (const cmd of [
 		"stop",

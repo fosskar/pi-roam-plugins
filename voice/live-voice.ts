@@ -31,8 +31,9 @@ type QueuedSentence = {
 	audio?: Promise<AudioBuffer>;
 };
 
-const BUFFER_SIZE = 4096;
+const BUFFER_SIZE = 1024;
 const PRE_ROLL_MS = 300;
+const TRAILING_SILENCE_KEEP_MS = 150;
 const SPEECH_START_MS = 100;
 const MIN_SPEECH_MS = 250;
 const MAX_SPEECH_MS = 45_000;
@@ -126,6 +127,7 @@ export class LiveVoiceEngine {
 	#silenceMs = 0;
 	#bargeInMs = 0;
 	#transcribingCount = 0;
+	#recordingPromise: Promise<string> | undefined;
 
 	// Gapless TTS queue state
 	#ttsQueue: QueuedSentence[] = [];
@@ -461,10 +463,12 @@ export class LiveVoiceEngine {
 		if (this.#silenceMs >= pauseMs || this.#capturedMs >= MAX_SPEECH_MS) {
 			const voicedMs = this.#capturedMs - this.#silenceMs;
 			const chunks = this.#capturedChunks;
+			const trailingSilenceMs = this.#silenceMs;
+			const recordingPromise = this.#recordingPromise;
 			this.#resetCapture();
 			this.#updateState();
 			if (voicedMs >= MIN_SPEECH_MS && chunks.length > 0) {
-				void this.#transcribe(chunks, sampleRate);
+				void this.#transcribe(chunks, sampleRate, trailingSilenceMs, recordingPromise);
 			}
 		}
 	}
@@ -485,6 +489,15 @@ export class LiveVoiceEngine {
 		this.#bargeInMs = 0;
 		this.#capturedMs = initialMs;
 		this.#silenceMs = 0;
+		const calls = speech();
+		if (calls !== undefined) {
+			const promise = calls.recording();
+			// Prevent unhandled rejections if capture is cancelled before #transcribe awaits it.
+			promise.catch(() => {});
+			this.#recordingPromise = promise;
+		} else {
+			this.#recordingPromise = undefined;
+		}
 		this.#updateState();
 	}
 
@@ -495,9 +508,15 @@ export class LiveVoiceEngine {
 		this.#onsetMs = 0;
 		this.#capturedMs = 0;
 		this.#silenceMs = 0;
+		this.#recordingPromise = undefined;
 	}
 
-	async #transcribe(chunks: readonly Float32Array[], sampleRate: number): Promise<void> {
+	async #transcribe(
+		chunks: readonly Float32Array[],
+		sampleRate: number,
+		trailingSilenceMs: number,
+		recordingPromise: Promise<string> | undefined,
+	): Promise<void> {
 		const calls = speech();
 		if (calls === undefined) {
 			this.#handlers.onError?.("notReached");
@@ -506,8 +525,22 @@ export class LiveVoiceEngine {
 		this.#transcribingCount++;
 		this.#updateState();
 		try {
-			const wav = encodeWav(concatSamples(chunks), sampleRate);
-			const url = await calls.recording();
+			const samples = concatSamples(chunks);
+			const trimMs = Math.max(0, trailingSilenceMs - TRAILING_SILENCE_KEEP_MS);
+			const trimSamples = Math.min(samples.length, Math.floor((trimMs / 1000) * sampleRate));
+			const trimmed = trimSamples > 0 ? samples.subarray(0, samples.length - trimSamples) : samples;
+			const wav = encodeWav(trimmed, sampleRate);
+			let url: string;
+			if (recordingPromise !== undefined) {
+				try {
+					url = await recordingPromise;
+				} catch {
+					if (this.#stopped) return;
+					url = await calls.recording();
+				}
+			} else {
+				url = await calls.recording();
+			}
 			if (this.#stopped) return;
 			const response = await fetch(url, { method: "PUT", body: wav });
 			if (this.#stopped) return;

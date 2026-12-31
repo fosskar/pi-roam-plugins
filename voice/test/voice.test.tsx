@@ -170,5 +170,5 @@ it("maps a busy microphone error in live voice mode", async () => {
 it("shows the Pause before sending setting in VoiceSettings", async () => {
 	page.render(<VoiceSettings />);
 	await page.screen.findByText("Pause before sending");
-	await page.screen.findByText("1.0 s");
+	await page.screen.findByText("0.6 s");
 });

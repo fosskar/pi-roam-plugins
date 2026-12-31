@@ -7,6 +7,7 @@ const SENTENCE_END = /[.!?:…]/;
 const CLOSING_PUNCT = /["'”’)\]*_~]/;
 const WHITESPACE = /\s/;
 const LIST_NUMBER_LINE = /^[ \t]*\d+$/;
+const MIN_FIRST_CLAUSE_CHARS = 50;
 
 const STOP_COMMANDS = new Set([
 	// English
@@ -180,6 +181,93 @@ function findSentenceBoundary(text: string): number {
 }
 
 /**
+ * Finds the first safe clause cut index (`, `, `; `, ` — `, ` – `, ` - `) in `text`
+ * once at least `MIN_FIRST_CLAUSE_CHARS` speakable characters have accumulated, or `-1`.
+ */
+function findClauseBoundary(text: string, codePlaceholder: string): number {
+	let inInlineCode = false;
+	let inHtmlComment = false;
+	let bracketDepth = 0;
+	let parenDepth = 0;
+	let lineStart = 0;
+
+	for (let i = 0; i < text.length; i++) {
+		const ch = text[i]!;
+
+		if (inHtmlComment) {
+			if (text.startsWith("-->", i)) {
+				inHtmlComment = false;
+				i += 2;
+			}
+			continue;
+		}
+		if (!inInlineCode && text.startsWith("<!--", i)) {
+			inHtmlComment = true;
+			i += 3;
+			continue;
+		}
+		if (ch === "`") {
+			inInlineCode = !inInlineCode;
+			continue;
+		}
+		if (inInlineCode) {
+			if (ch === "\n") lineStart = i + 1;
+			continue;
+		}
+
+		if (ch === "[") {
+			bracketDepth++;
+			continue;
+		}
+		if (ch === "]" && bracketDepth > 0) {
+			bracketDepth--;
+			continue;
+		}
+		if (ch === "(" && bracketDepth === 0 && i > 0 && text[i - 1] === "]") {
+			parenDepth++;
+			continue;
+		}
+		if (ch === ")" && parenDepth > 0) {
+			parenDepth--;
+			continue;
+		}
+		if (ch === "\n") {
+			lineStart = i + 1;
+			continue;
+		}
+
+		if (bracketDepth !== 0 || parenDepth !== 0) continue;
+
+		let end = -1;
+		if (ch === "," || ch === ";") {
+			let j = i + 1;
+			while (j < text.length && CLOSING_PUNCT.test(text[j]!)) j++;
+			if (j < text.length && WHITESPACE.test(text[j]!)) {
+				end = j + 1;
+				while (end < text.length && (text[end] === " " || text[end] === "\t")) end++;
+			}
+		} else if (
+			(ch === "—" || ch === "–" || ch === "-") &&
+			i > 0 &&
+			(text[i - 1] === " " || text[i - 1] === "\t") &&
+			i + 1 < text.length &&
+			WHITESPACE.test(text[i + 1]!) &&
+			(ch !== "-" || text.slice(lineStart, i).trim().length > 0)
+		) {
+			end = i + 2;
+			while (end < text.length && (text[end] === " " || text[end] === "\t")) end++;
+		}
+
+		if (end !== -1) {
+			const candidate = speakable(text.slice(0, end), codePlaceholder).replace(/\s+/g, " ").trim();
+			if (candidate.length >= MIN_FIRST_CLAUSE_CHARS) return end;
+		}
+	}
+
+	return -1;
+}
+
+/**
  * Incrementally turns cumulative streaming Markdown into spoken sentences so TTS can start
  * speaking early sentences while later ones are still being generated.
  */
@@ -187,6 +275,7 @@ export class SpeechChunker {
 	readonly #codePlaceholder: string;
 	#cursor = 0;
 	#lastMarkdown = "";
+	#emittedAny = false;
 
 	constructor(codePlaceholder: string) {
 		this.#codePlaceholder = codePlaceholder;
@@ -211,6 +300,7 @@ export class SpeechChunker {
 	reset(): void {
 		this.#cursor = 0;
 		this.#lastMarkdown = "";
+		this.#emittedAny = false;
 	}
 
 	#drain(flushing: boolean): readonly string[] {
@@ -254,6 +344,16 @@ export class SpeechChunker {
 				continue;
 			}
 
+			// For the first chunk only, cut early at a clause boundary once enough speakable text has arrived.
+			if (!flushing && !this.#emittedAny) {
+				const clauseCut = findClauseBoundary(plain, this.#codePlaceholder);
+				if (clauseCut !== -1) {
+					this.#emitMarkdown(plain.slice(0, clauseCut), emitted);
+					this.#cursor += clauseCut;
+					continue;
+				}
+			}
+
 			// No boundary yet. If flushing, emit whatever remains.
 			if (flushing) {
 				this.#emitMarkdown(plain, emitted);
@@ -272,6 +372,9 @@ export class SpeechChunker {
 
 	#emitClean(text: string, out: string[]): void {
 		const trimmed = text.replace(/\s+/g, " ").trim();
-		if (HAS_SPOKEN.test(trimmed)) out.push(trimmed);
+		if (HAS_SPOKEN.test(trimmed)) {
+			out.push(trimmed);
+			this.#emittedAny = true;
+		}
 	}
 }

@@ -9,8 +9,11 @@ import { messages } from "./messages.ts";
 import { read, stop, usePlaying } from "./player.ts";
 
 const SPEEDS = [0.8, 1, 1.2, 1.5] as const;
-const PAUSES = [600, 1000, 1500, 2000] as const;
+const PAUSES = [450, 600, 1000, 1500] as const;
 const TRY = "fosskar.voice.try";
+
+const formatPause = (ms: number): string =>
+	ms % 100 === 0 ? `${(ms / 1000).toFixed(1)} s` : `${(ms / 1000).toFixed(2)} s`;
 
 export function VoiceSettings() {
 	const { t } = useMessages(messages);
@@ -33,6 +36,9 @@ export function VoiceSettings() {
 	const on = playing === "loading" || playing === "speaking";
 	const known = voices === undefined || voices === "failed" ? [chosen.voice] : [...voices.own, ...voices.presets];
 	const names = known.includes(chosen.voice) ? known : [chosen.voice, ...known];
+	const pauses: readonly number[] = (PAUSES as readonly number[]).includes(chosen.pauseMs)
+		? PAUSES
+		: [...PAUSES, chosen.pauseMs].sort((a, b) => a - b);
 	return (
 		<>
 			<RowList>
@@ -52,7 +58,7 @@ export function VoiceSettings() {
 				<PickRow
 					label={t("pauseBeforeSending")}
 					onPick={(pause) => setChosen({ ...chosen, pauseMs: Number(pause) })}
-					options={PAUSES.map((ms) => ({ value: String(ms), label: `${(ms / 1000).toFixed(1)} s` }))}
+					options={pauses.map((ms) => ({ value: String(ms), label: formatPause(ms) }))}
 					value={String(chosen.pauseMs)}
 				/>
 			</RowList>

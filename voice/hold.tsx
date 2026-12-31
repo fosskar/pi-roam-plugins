@@ -5,7 +5,7 @@ import { type Held, plugin, useHeld, usePageSlot } from "@earendil-works/pi-roam
 import { useEffect } from "react";
 import { Speech } from "./contract.ts";
 
-export const DEFAULT_PAUSE_MS = 1000;
+export const DEFAULT_PAUSE_MS = 600;
 
 const StoredVoice = obj({ voice: str(), speed: num(), pauseMs: opt(num()) });
 
